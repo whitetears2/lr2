@@ -49,8 +49,7 @@ PRICE::~PRICE() {
 }
 
 void PRICE::validateText(const std::string& value) {
-    if (value.find_first_not_of(" \t\r\n")
-        == std::string::npos) {
+    if (value.find_first_not_of(" \t\r\n") == std::string::npos) {
         throw std::invalid_argument(
             "Nazvanie ne mozhet byt pustym."
         );
@@ -118,7 +117,7 @@ std::istream& operator>>(std::istream& input, PRICE& item) {
         );
     }
 
-    // Iskhodnyi obekt menyaetsya posle proverki dannykh.
+    // Объект изменяется только после проверки всех данных.
     PRICE temporary(productName, shopName, cost);
     item = temporary;
 
@@ -129,7 +128,7 @@ std::ostream& operator<<(
     std::ostream& output,
     const PRICE& item
     ) {
-    // Formatiruem tsenu otdelno, ne menyaya nastroiki output.
+    // Форматирование цены не изменяет настройки output.
     std::ostringstream priceText;
     priceText << std::fixed << std::setprecision(2)
         << item.cost;

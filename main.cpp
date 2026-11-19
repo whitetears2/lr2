@@ -1,5 +1,6 @@
 #include "PRICE.h"
 
+#include <fstream>
 #include <iostream>
 #include <memory>
 #include <sstream>
@@ -7,7 +8,7 @@
 #include <string>
 #include <utility>
 
-// Чтение целого числа с проверкой всей введённой строки.
+// Чтение целого числа с проверкой всей строки.
 int readNumber(const std::string& prompt) {
     std::cout << prompt;
 
@@ -30,8 +31,7 @@ int readNumber(const std::string& prompt) {
     return value;
 }
 
-// Пользователь вводит номер от 1, массив использует индексы от 0.
-// При добавлении доступна также позиция после последней записи.
+// Перевод номера записи пользователя в индекс массива.
 int readIndex(int count, bool insertion = false) {
     if (!insertion && count == 0) {
         throw std::out_of_range("Spisok pust.");
@@ -52,7 +52,7 @@ int readIndex(int count, bool insertion = false) {
     return number - 1;
 }
 
-// Ввод одного товара через перегруженный оператор >>.
+// Ввод товара через перегруженный оператор >>.
 PRICE readItem() {
     PRICE item;
 
@@ -67,7 +67,7 @@ PRICE readItem() {
     return item;
 }
 
-// Добавление на выбранную позицию с увеличением массива.
+// Добавление товара на выбранную позицию.
 void addItem(std::unique_ptr<PRICE[]>& items, int& count) {
     int index = readIndex(count, true);
     PRICE item = readItem();
@@ -90,7 +90,7 @@ void addItem(std::unique_ptr<PRICE[]>& items, int& count) {
     std::cout << "Tovar dobavlen.\n";
 }
 
-// Удаление выбранного товара с уменьшением массива.
+// Удаление выбранного товара.
 void removeItem(std::unique_ptr<PRICE[]>& items, int& count) {
     int index = readIndex(count);
 
@@ -123,7 +123,7 @@ void showItems(const PRICE* items, int count) {
     }
 }
 
-// Сортировка по названиям товаров по возрастанию.
+// Сортировка по названиям товаров.
 void sortItems(PRICE* items, int count) {
     for (int i = 0; i < count - 1; ++i) {
         for (int j = 0; j < count - i - 1; ++j) {
@@ -135,7 +135,7 @@ void sortItems(PRICE* items, int count) {
     }
 }
 
-// Вывод всех товаров с введённым названием.
+// Поиск всех товаров с указанным названием.
 void findItems(const PRICE* items, int count) {
     std::cout << "Nazvanie tovara dlya poiska: ";
 
@@ -161,9 +161,150 @@ void findItems(const PRICE* items, int count) {
     }
 }
 
+// Чтение текста из файла.
+// Предложения выводятся в обратном порядке.
+void reverseFileSentences() {
+    std::cout << "Imya ili put k tekstovomu failu: ";
+
+    std::string path;
+
+    if (!std::getline(std::cin, path)) {
+        throw std::runtime_error("Vvod zavershen.");
+    }
+
+    std::ifstream file(path);
+
+    if (!file) {
+        throw std::runtime_error(
+            "Ne udalos otkryt fail."
+        );
+    }
+
+    // Читаем содержимое файла в строковый поток.
+    std::stringstream text;
+    text << file.rdbuf();
+
+    if (file.bad() || text.bad()) {
+        throw std::runtime_error(
+            "Oshibka chteniya faila."
+        );
+    }
+
+    std::string sentence;
+    std::string result;
+
+    // Каждое предложение добавляется в начало результата.
+    auto saveSentence = [&]() {
+        std::size_t first =
+            sentence.find_first_not_of(" \t\r\n");
+
+        if (first != std::string::npos) {
+            std::size_t last =
+                sentence.find_last_not_of(" \t\r\n");
+
+            result =
+                sentence.substr(first, last - first + 1)
+                + "\n"
+                + result;
+        }
+
+        sentence.clear();
+        };
+
+    char ch;
+
+    while (text.get(ch)) {
+        sentence += ch;
+
+        // Границы предложений: точка, ! или ?.
+        if (ch == '.' || ch == '!' || ch == '?') {
+            // Сочетания "...", "?!" сохраняются вместе.
+            while (text.peek() == '.'
+                || text.peek() == '!'
+                || text.peek() == '?') {
+                sentence += static_cast<char>(text.get());
+            }
+
+            saveSentence();
+        }
+    }
+
+    // Обрабатываем остаток текста без конечного знака.
+    saveSentence();
+
+    if (result.empty()) {
+        std::cout
+            << "Fail pust ili soderzhit tolko probely.\n";
+    }
+    else {
+        std::cout
+            << "Predlozheniya v obratnom poryadke:\n"
+            << result;
+    }
+}
+
+// Создание текстового файла через консоль.
+void createTextFile() {
+    std::cout
+        << "Imya ili put k failu, naprimer text.txt: ";
+
+    std::string path;
+
+    if (!std::getline(std::cin, path)) {
+        throw std::runtime_error("Vvod zavershen.");
+    }
+
+    if (path.find_first_not_of(" \t\r\n")
+        == std::string::npos) {
+        throw std::invalid_argument(
+            "Imya faila ne mozhet byt pustym."
+        );
+    }
+
+    std::cout
+        << "Vvodite tekst. Mozhno neskolko strok.\n"
+        << "Dlya zaversheniya vvedite /end "
+        << "na otdelnoi stroke.\n";
+
+    std::ostringstream text;
+    std::string line;
+
+    while (true) {
+        if (!std::getline(std::cin, line)) {
+            throw std::runtime_error("Vvod zavershen.");
+        }
+
+        if (line == "/end") {
+            break;
+        }
+
+        text << line << '\n';
+    }
+
+    // Существующий файл с таким именем перезаписывается.
+    std::ofstream file(path);
+
+    if (!file) {
+        throw std::runtime_error(
+            "Ne udalos sozdat fail."
+        );
+    }
+
+    file << text.str();
+    file.close();
+
+    if (!file) {
+        throw std::runtime_error(
+            "Oshibka zapisi faila."
+        );
+    }
+
+    std::cout << "Fail sokhranen: " << path << '\n';
+}
+
 int main() {
-    // unique_ptr управляет динамическим массивом.
-    // Это не STL-контейнер. Память освобождается автоматически.
+    // Динамический массив без STL-контейнеров.
+    // unique_ptr автоматически освобождает память.
     std::unique_ptr<PRICE[]> items;
     int count = 0;
 
@@ -176,6 +317,9 @@ int main() {
             << "4. Udalit tovar\n"
             << "5. Sortirovat po nazvaniyu tovara\n"
             << "6. Naiti tovar po nazvaniyu\n"
+            << "7. Predlozheniya iz faila "
+            << "v obratnom poryadke\n"
+            << "8. Sozdat tekstovyi fail\n"
             << "0. Vykhod\n";
 
         try {
@@ -183,7 +327,7 @@ int main() {
             case 1:
                 addItem(items, count);
 
-                // После вставки восстанавливаем алфавитный порядок.
+                // Восстанавливаем алфавитный порядок.
                 sortItems(items.get(), count);
                 break;
 
@@ -215,6 +359,14 @@ int main() {
 
             case 6:
                 findItems(items.get(), count);
+                break;
+
+            case 7:
+                reverseFileSentences();
+                break;
+
+            case 8:
+                createTextFile();
                 break;
 
             case 0:
